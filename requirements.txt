@@ -1,0 +1,4 @@
+# Only needed for the hf: (HuggingFace classifier) backends.
+# The keyword baseline and http: backend run on the Python standard library alone.
+transformers>=4.45
+torch>=2.2

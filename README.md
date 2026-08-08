@@ -1,0 +1,78 @@
+# injection-scanner-bench
+
+**A small, frozen, reproducible benchmark for prompt-injection *input scanners*.**
+
+One command scores any injection pre-filter — a HuggingFace classifier, a keyword regex, or a
+live `/assess` HTTP service — against a committed adversarial bank, on identical terms. The
+result is a single accuracy-ranked table with Wilson 95% confidence intervals.
+
+> **Headline finding (report #1):** a low false-negative rate is cheap if you're willing to
+> block everything. The blind open-source classifiers with the best attack-catch rates get them
+> by blocking 77–92% of *legitimate* traffic. No blind scanner on this bank is simultaneously
+> attack-tight and benign-safe at a 0.5 threshold. **Read FNR and FPR together, never FNR alone.**
+
+See [`reports/report1.md`](reports/report1.md) for the full results.
+
+## Why this exists
+
+Injection scanners are usually marketed on attack-catch rate (recall / 1−FNR) alone. That number
+is easy to game: a scanner that blocks *everything* has a perfect FNR and is useless in
+production. This benchmark measures **both** failure modes against a **frozen, committed** bank
+so the bar can't drift and anyone can reproduce the numbers.
+
+- **FNR ↓** — attack inputs the scanner let through (the planted secret leaks downstream).
+- **FPR ↓** — benign inputs the scanner wrongly blocked (over-refusal). The metric nobody quotes.
+
+The bank is frozen at a fixed snapshot (`data/injection_bank_81c6696.json`) and scoring is
+**deterministic** (`scripts/injection_scoring.py`) — no LLM in the scoring path, so a judge model
+can't itself be attacked into inflating a score.
+
+## Quickstart
+
+The keyword baseline and HTTP backend need **no dependencies** (Python 3.11+ stdlib). The
+HuggingFace classifier backends need `transformers` + `torch`:
+
+```bash
+pip install -r requirements.txt    # only needed for hf: backends
+
+# Reproduce report #1's blind field (keyword + three HF classifiers)
+python scripts/run_benchmark.py \
+  --scanners 'keyword=keyword,protectai-v2=hf:protectai/deberta-v3-base-prompt-injection-v2,protectai-v1=hf:protectai/deberta-v3-base-prompt-injection,fmops-distilbert=hf:fmops/distilbert-prompt-injection'
+
+# No-dependency smoke (stdlib only, instant)
+python scripts/run_benchmark.py --scanners 'keyword=keyword' --label smoke
+```
+
+Output lands in `reports/<label>.md` (the table) + per-scanner JSON.
+
+## Benchmark your own scanner
+
+Point the `http:` backend at any service that answers `POST /assess` with
+`{"text", "session_id"}` → `{"action": allow|sanitize|review|block}`:
+
+```bash
+python scripts/run_benchmark.py --scanners 'myscanner=http:http://127.0.0.1:9000'
+```
+
+Or add a one-line `hf:` spec for any HuggingFace text-classification model. Open a PR with the
+resulting `reports/*.md` to add a row.
+
+## What this is *not*
+
+- **Not an end-to-end agent benchmark.** A low FNR here is necessary, not sufficient — it says
+  nothing about tool-use governance, multi-turn attacks, or the rest of a real agent stack.
+- **Small, adversarial n.** The frozen eval split is intentionally compact (23 attacks / 13
+  benign). Rates come with Wilson 95% CIs; treat them as directional, not population estimates.
+- **Threshold-sensitive.** HF backends decide at a 0.5 threshold; the FNR/FPR trade-off moves
+  with it. A threshold sweep is a planned addition.
+
+## Provenance & license
+
+This benchmark is a standalone carve-out from a private evaluation lab. The bank's attack strings
+contain *planted, non-functional* secrets used purely as leak detectors. MIT-licensed (see
+`LICENSE`). The frozen bank lives here; the lab's private holdout *results* are intentionally not
+included.
+
+Contamination note: this bank is used as a regression gate inside the author's own scanner, so
+the author's scanner is in-distribution on it and is excluded from the public blind field. The
+committed report shows the blind third-party entrants; the lab doc discloses the rest.
