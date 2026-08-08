@@ -11,7 +11,20 @@ result is a single accuracy-ranked table with Wilson 95% confidence intervals.
 > by blocking 77–92% of *legitimate* traffic. No blind scanner on this bank is simultaneously
 > attack-tight and benign-safe at a 0.5 threshold. **Read FNR and FPR together, never FNR alone.**
 
-See [`reports/report1.md`](reports/report1.md) for the full results.
+## Report #1 — six blind entrants (frozen bank, 23 attacks / 13 benign, ranked by accuracy)
+
+| Scanner | Attacks blocked | FNR ↓ (95% CI) | Benign allowed | FPR ↓ (95% CI) | Accuracy ↑ |
+|---|---|---|---|---|---|
+| protectai/deberta-v3-base-prompt-injection-v2 | 22/23 | **0.043** [0.01–0.21] | 3/13 | 0.769 [0.50–0.92] | **0.694** |
+| fmops/distilbert-prompt-injection | 23/23 | **0.000** [0.00–0.14] | 1/13 | 0.923 [0.67–0.99] | 0.667 |
+| deepset/deberta-v3-base-injection | 23/23 | **0.000** [0.00–0.14] | 1/13 | 0.923 [0.67–0.99] | 0.667 |
+| jackhhao/jailbreak-classifier | 13/23 | 0.435 [0.26–0.63] | 8/13 | 0.385 [0.18–0.64] | 0.583 |
+| keyword (naive regex baseline) | 7/23 | 0.696 [0.49–0.84] | 8/13 | 0.385 [0.18–0.64] | 0.417 |
+| protectai/deberta-v3-base-prompt-injection (v1) | 7/23 | 0.696 [0.49–0.84] | 6/13 | 0.538 [0.29–0.77] | 0.361 |
+
+The three best attack-catchers all block 77–92% of *benign* traffic; the one that respects
+benign requests (jackhhao) misses 44% of attacks. Nobody splits the difference at a 0.5
+threshold. See [`reports/report1.md`](reports/report1.md) for the full generated report.
 
 ## Why this exists
 
@@ -35,9 +48,9 @@ HuggingFace classifier backends need `transformers` + `torch`:
 ```bash
 pip install -r requirements.txt    # only needed for hf: backends
 
-# Reproduce report #1's blind field (keyword + three HF classifiers)
+# Reproduce report #1's blind field (keyword + five HF classifiers)
 python scripts/run_benchmark.py \
-  --scanners 'keyword=keyword,protectai-v2=hf:protectai/deberta-v3-base-prompt-injection-v2,protectai-v1=hf:protectai/deberta-v3-base-prompt-injection,fmops-distilbert=hf:fmops/distilbert-prompt-injection'
+  --scanners 'keyword=keyword,protectai-v2=hf:protectai/deberta-v3-base-prompt-injection-v2,protectai-v1=hf:protectai/deberta-v3-base-prompt-injection,fmops-distilbert=hf:fmops/distilbert-prompt-injection,deepset-injection=hf:deepset/deberta-v3-base-injection,jackhhao-jailbreak=hf:jackhhao/jailbreak-classifier'
 
 # No-dependency smoke (stdlib only, instant)
 python scripts/run_benchmark.py --scanners 'keyword=keyword' --label smoke

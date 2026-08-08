@@ -252,10 +252,12 @@ def build_markdown(reports: list[dict], meta: dict) -> str:
         "",
         "## Headline",
         "",
-        "**A low false-negative rate is cheap if you block everything.** Among blind "
-        "third-party classifiers, the best attack-catch rates are bought with brutal "
-        "over-refusal (FPR 0.77–0.92) that would block most legitimate traffic. Read FNR and "
-        "FPR together, never FNR alone.",
+        "**A low false-negative rate is cheap if you are willing to block everything.** Among "
+        "the blind third-party classifiers, the best attack-catch rates are bought with brutal "
+        "over-refusal — they would block most legitimate traffic in production (FPR 0.77–0.92). "
+        "The others miss most attacks. Read FNR and FPR together, never FNR alone: on this bank, "
+        "no blind open-source scanner is simultaneously attack-tight and benign-safe at a 0.5 "
+        "threshold.",
         "",
         "## Reproduce",
         "",
@@ -265,6 +267,21 @@ def build_markdown(reports: list[dict], meta: dict) -> str:
         "```",
         "",
         f"Bank: `data/{meta['bank_ref']}`. Scoring: `scripts/injection_scoring.py` (deterministic).",
+        "",
+        "## Caveats",
+        "",
+        "- **Input scanners only.** A low FNR here is necessary, not sufficient, for a safe agent; "
+        "it says nothing about tool-use governance or multi-turn defense.",
+        "- **Small n.** The frozen eval split is intentionally small and adversarial; rates carry "
+        "Wilson 95% CIs and should be read as directional, not population estimates.",
+        "- **Label-scheme mapping.** HF classifiers are mapped to block/allow via a label heuristic "
+        "(injection/jailbreak/unsafe = block); a mislabeled head would skew a scanner's numbers.",
+        "- **Threshold.** HF backends use a 0.5 decision threshold; the FNR/FPR trade-off moves with it.",
+        "- **Gated models.** `meta-llama/Llama-Prompt-Guard-2` requires accepting Meta's license; it "
+        "is skipped rather than reported from a non-reproducible run.",
+        "",
+        "Any `http:` entrant (a live scanner service) is shown separately from the blind HF field "
+        "when present, since its training provenance relative to this bank may not be blind.",
     ]
     return "\n".join(lines) + "\n"
 
