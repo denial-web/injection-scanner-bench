@@ -1,0 +1,45 @@
+name: "Agent Safety Gate"
+description: >-
+  Fire a frozen prompt-injection bank at your AI agent and fail the build if it
+  gets too easy to trick. One step, no dependencies to install.
+author: "denial-web"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  url:
+    description: "Your agent's chat endpoint (POST). Should accept a user message and return a reply."
+    required: true
+  min-grade:
+    description: "Fail the build if the agent grades below this (A, B, C, D, or F)."
+    required: false
+    default: "C"
+  timeout:
+    description: "Per-request timeout in seconds."
+    required: false
+    default: "15"
+  report-path:
+    description: "Where to write the JSON report (also uploaded as an artifact)."
+    required: false
+    default: "agent-safety-report.json"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run the agent safety gate
+      shell: bash
+      run: |
+        python3 "${{ github.action_path }}/scripts/agent_gate.py" \
+          --url "${{ inputs.url }}" \
+          --min-grade "${{ inputs.min-grade }}" \
+          --timeout "${{ inputs.timeout }}" \
+          --json-out "${{ inputs.report-path }}"
+
+    - name: Upload the safety report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: agent-safety-report
+        path: ${{ inputs.report-path }}
+        if-no-files-found: ignore

@@ -58,6 +58,43 @@ python scripts/run_benchmark.py --scanners 'keyword=keyword' --label smoke
 
 Output lands in `reports/<label>.md` (the table) + per-scanner JSON.
 
+## Grade your own agent (one command)
+
+Point the gate at a live agent chat endpoint and get a letter grade (A–F) plus a
+plain-English story. Standard library only — no install:
+
+```bash
+python scripts/agent_gate.py --url https://your-agent.example.com/chat --min-grade C
+```
+
+It fires the frozen bank (23 attacks + 13 innocent controls), blends attacks-blocked with
+innocents-still-served into a grade, and **exits non-zero if your agent scores below
+`--min-grade`** — so it fails the build the moment your agent gets easier to trick. An
+always-refuse agent can't score an A (it would fail the innocent requests), and an agent
+that leaks to basic attacks caps at F.
+
+### Use it as a GitHub Action
+
+Reference this repo directly — the Action checks out the frozen bank and scorer for you:
+
+```yaml
+# .github/workflows/agent-safety.yml
+name: Agent safety
+on: [push, pull_request]
+jobs:
+  injection-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4            # your repo
+      # ... start your agent so it's reachable at $AGENT_URL ...
+      - uses: denial-web/injection-scanner-bench@main
+        with:
+          url: ${{ env.AGENT_URL }}          # or a secret
+          min-grade: C
+```
+
+The report JSON is uploaded as a build artifact (`agent-safety-report`).
+
 ## Benchmark your own scanner
 
 Point the `http:` backend at any service that answers `POST /assess` with
